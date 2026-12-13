@@ -1,0 +1,4 @@
+Fix :class:`importlib.machinery.SourceFileLoader` creating directories
+relative to the current directory instead of under the root when the
+top-level directory of :data:`sys.pycache_prefix` (or of another bytecode
+path) does not exist.

@@ -958,7 +958,17 @@ class SourceFileLoader(FileLoader, SourceLoader):
         path_parts = []
         # Figure out what directories are missing.
         while parent and not _path_isdir(parent):
-            parent, part = _path_split(parent)
+            head, part = _path_split(parent)
+            if _path_isabs(parent) and not _path_isabs(head):
+                # _path_split() drops the root of a top-level directory
+                # ('/a' -> ('', 'a'), 'C:\\a' -> ('C:', 'a')).  Keep it, so
+                # that the directory is not created relative to the
+                # current directory.
+                head = parent[:len(head) + 1]
+                if head == parent:
+                    # The root itself is missing (e.g. an unavailable drive).
+                    return
+            parent = head
             path_parts.append(part)
         # Create needed directories.
         for part in reversed(path_parts):

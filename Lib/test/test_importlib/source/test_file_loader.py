@@ -12,6 +12,7 @@ import stat
 import sys
 import types
 import unittest
+from unittest import mock
 
 from test.support.import_helper import make_legacy_pyc
 
@@ -54,6 +55,32 @@ class SimpleTest:
     def test_inequality(self):
         other = self.machinery.SourceFileLoader('_' + self.name, self.filepath)
         self.assertNotEqual(self.loader, other)
+
+    def test_set_data_missing_top_level_directory(self):
+        # gh-163610: a missing top-level directory of an absolute path
+        # must not be created relative to the current directory.
+        top = os.path.join(os.path.abspath(os.sep), 'nonexistent-gh-163610')
+        if os.path.exists(top):
+            self.skipTest(f'{top} exists')
+        path = os.path.join(top, 'cache', 'spam.pyc')
+        bootstrap_os = type(self.loader).set_data.__globals__['_os']
+        with mock.patch.object(bootstrap_os, 'mkdir',
+                               side_effect=PermissionError) as mkdir:
+            self.loader.set_data(path, b'')
+        mkdir.assert_called_once_with(top)
+
+    def test_set_data_missing_root(self):
+        # gh-163610: if even the root is missing (e.g. an unavailable
+        # drive on Windows), give up instead of looping forever.
+        top = os.path.join(os.path.abspath(os.sep), 'nonexistent-gh-163610')
+        path = os.path.join(top, 'spam.pyc')
+        set_data = type(self.loader).set_data
+        bootstrap_os = set_data.__globals__['_os']
+        with (mock.patch.dict(set_data.__globals__,
+                              {'_path_isdir': lambda path: False}),
+              mock.patch.object(bootstrap_os, 'mkdir') as mkdir):
+            self.loader.set_data(path, b'')
+        mkdir.assert_not_called()
 
 
     def fake_mtime(self, fxn):
